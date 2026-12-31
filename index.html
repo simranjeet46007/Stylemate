@@ -30,7 +30,7 @@ footer button{color:var(--muted)}footer button.active{color:var(--gold)}
 </style>
 </head>
 <body>
-<header><div class="brand">STYLEMATE.</div><p>YOUR PERSONAL FASHION INTELLIGENCE · v0.9</p></header>
+<header><div class="brand">STYLEMATE.</div><p>YOUR PERSONAL FASHION INTELLIGENCE · v1.0</p></header>
 <main>
 <section class="hero">
 <div class="eyebrow">YOUR PRIVATE WARDROBE</div>
@@ -50,6 +50,9 @@ footer button{color:var(--muted)}footer button.active{color:var(--gold)}
 <div class="card">
 <div class="eyebrow">YOUR OUTFIT WORKSPACE</div>
 <p class="muted">Turban, shirt and trousers are matched by colour. Empty categories are skipped.</p>
+<div class="formgrid"><div><label for="occasion">Occasion</label><select id="occasion"><option>Everyday</option><option>Work / college</option><option>Party / outing</option><option>Wedding / festive</option><option>Traditional visit</option><option>Gym</option></select></div>
+<div><label for="weather">Weather</label><select id="weather"><option>Cool</option><option>Mild</option><option>Hot</option></select></div>
+<div><label for="daytime">Time</label><select id="daytime"><option>Day</option><option>Evening / night</option></select></div></div>
 <div id="outfit" class="empty">Your first outfit will appear here after you add wardrobe items.</div>
 <div class="actions"><button class="btn" onclick="generate()">Generate outfit</button><button class="btn secondary" onclick="markWorn()">Mark as worn</button></div>
 </div>
@@ -71,6 +74,7 @@ footer button{color:var(--muted)}footer button.active{color:var(--gold)}
 <div><label for="wash">Laundry / reuse</label><select id="wash"><option value="reusable">Usually reusable</option><option value="wash">Wash after use</option><option value="check">Check after use</option></select></div>
 </div>
 <label for="limit">Wash after how many wears? (blank = automatic)</label><input id="limit" type="number" min="1" max="30" inputmode="numeric">
+<div id="familywrap" class="hidden"><label for="family">Scent type</label><select id="family"><option value="">Not set</option><option>Fresh / citrus</option><option>Aquatic</option><option>Floral</option><option>Woody</option><option>Spicy</option><option>Sweet / amber</option><option>Oud</option></select></div>
 <label for="notes">Notes (fit, fabric, pattern, occasion)</label><textarea id="notes" rows="2" placeholder="Optional details"></textarea>
 <label for="photo">Item photo (optional)</label><input id="photo" type="file" accept="image/*">
 <label id="removewrap" class="check hidden"><input type="checkbox" id="removephoto"> Remove current photo</label>
@@ -273,6 +277,24 @@ function bestCore(turbans,shirts,lowers){
   })));
   return best;
 }
+const STYLES={"Everyday":["Casual","Smart casual","Streetwear"],"Work / college":["Smart casual","Formal","Casual"],"Party / outing":["Smart casual","Streetwear","Formal"],"Wedding / festive":["Traditional","Formal"],"Traditional visit":["Traditional","Smart casual"],"Gym":["Sport / gym"]};
+const STYLED=["Shirts and T-shirts","Winter wear","Lower wear","Footwear"];
+const SCENT={occasion:{"Everyday":["Fresh / citrus","Aquatic","Woody"],"Work / college":["Fresh / citrus","Aquatic","Woody"],"Party / outing":["Sweet / amber","Spicy","Woody"],"Wedding / festive":["Oud","Spicy","Sweet / amber","Woody"],"Traditional visit":["Floral","Woody","Fresh / citrus"],"Gym":["Fresh / citrus","Aquatic"]},
+  weather:{"Cool":["Woody","Spicy","Sweet / amber","Oud"],"Mild":["Woody","Floral","Fresh / citrus"],"Hot":["Fresh / citrus","Aquatic","Floral"]},
+  time:{"Day":["Fresh / citrus","Aquatic","Floral"],"Evening / night":["Woody","Spicy","Sweet / amber","Oud"]}};
+function scentScore(x){
+  const why=[];let score=0;
+  if(SCENT.occasion[$("occasion").value].includes(x.family)){score+=3;why.push("the occasion")}
+  if(SCENT.weather[$("weather").value].includes(x.family)){score+=2;why.push("the weather")}
+  if(SCENT.time[$("daytime").value].includes(x.family)){score+=1;why.push("the time")}
+  return {score,why};
+}
+function toggleFamily(){$("familywrap").classList.toggle("hidden",$("category").value!=="Perfumes")}
+function setContext(){
+  const m=new Date().getMonth();
+  $("weather").value=m>=10||m<=1?"Cool":m>=3&&m<=8?"Hot":"Mild";
+  $("daytime").value=new Date().getHours()>=17?"Evening / night":"Day";
+}
 const BOARD=["Turbans","50s / under-turban cloth","Innerwear","Shirts and T-shirts","Winter wear","Lower wear","Belts","Footwear","Accessories","Perfumes"];
 function boardTile(x){
   const c=colours(x.colour),bg=c.length>1?`linear-gradient(135deg,${hex(c[0])} 50%,${hex(c[1])} 50%)`:c.length?hex(c[0]):"#23252e";
@@ -310,13 +332,13 @@ function save(){
 }
 function show(id){document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));}
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function setup(){document.getElementById("category").innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join("");document.getElementById("filter").innerHTML='<option value="All">All categories</option>'+CATS.map(c=>`<option>${esc(c)}</option>`).join("");document.getElementById("today").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});await load();renderAll();renderProfile();protect();initFolder();
+async function setup(){document.getElementById("category").innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join("");document.getElementById("filter").innerHTML='<option value="All">All categories</option>'+CATS.map(c=>`<option>${esc(c)}</option>`).join("");document.getElementById("today").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});setContext();await load();renderAll();renderProfile();protect();initFolder();
   if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(console.error)}
 async function saveItem(){
   const name=$("itemname").value.trim();
   if(!name){alert("Please enter an item name.");return}
   const id=editingId,old=data.items.find(x=>x.id===id),file=$("photo").files[0],button=$("savebtn");
-  const fields={name,cat:$("category").value,colour:$("colour").value.trim(),style:$("style").value,wash:$("wash").value,notes:$("notes").value.trim(),limit:$("limit").value};
+  const fields={name,cat:$("category").value,colour:$("colour").value.trim(),style:$("style").value,wash:$("wash").value,notes:$("notes").value.trim(),limit:$("limit").value,family:$("family").value};
   const remove=$("removephoto").checked;
   button.disabled=$("clearbtn").disabled=true;button.textContent="Saving…";
   try{
@@ -339,7 +361,7 @@ async function saveItem(){
 function editItem(id){
   const x=data.items.find(i=>i.id===id);if(!x)return;
   clearForm();editingId=id;
-  $("itemname").value=x.name||"";$("category").value=x.cat;$("colour").value=x.colour||"";$("style").value=x.style;$("wash").value=x.wash;$("notes").value=x.notes||"";$("limit").value=x.limit||"";
+  $("itemname").value=x.name||"";$("category").value=x.cat;$("colour").value=x.colour||"";$("style").value=x.style;$("wash").value=x.wash;$("notes").value=x.notes||"";$("limit").value=x.limit||"";$("family").value=x.family||"";toggleFamily();
   $("removewrap").classList.toggle("hidden",!x.photo);
   $("formtitle").textContent="Edit item";$("savebtn").textContent="Update item";$("clearbtn").textContent="Cancel";
   show("wardrobe");
@@ -353,8 +375,8 @@ async function keepPhoto(file){
 }
 function clearForm(){
   editingId=null;
-  ["itemname","colour","notes","photo","limit"].forEach(id=>$(id).value="");
-  $("category").selectedIndex=0;$("style").selectedIndex=0;$("wash").selectedIndex=0;
+  ["itemname","colour","notes","photo","limit","family"].forEach(id=>$(id).value="");
+  $("category").selectedIndex=0;toggleFamily();$("style").selectedIndex=0;$("wash").selectedIndex=0;
   $("removephoto").checked=false;$("removewrap").classList.add("hidden");
   $("formtitle").textContent="Add an item";$("savebtn").textContent="Save item";$("clearbtn").textContent="Clear";
 }
@@ -371,20 +393,31 @@ function resetOutfit(){currentOutfit=[];$("outfit").className="empty";$("outfit"
 function renderItems(){let f=document.getElementById("filter").value,arr=data.items.filter(x=>f==="All"||x.cat===f);document.getElementById("count").textContent=data.items.length+" items";document.getElementById("items").innerHTML=arr.length?arr.map(x=>`<article class="item">${x.photo?`<img src="${url(x.photo)}" loading="lazy" decoding="async" alt="">`:`<div class="noimg">♧</div>`}<div class="meta"><strong>${esc(x.name)}</strong><span class="muted">${esc(x.cat)}${x.colour?" · "+esc(x.colour):""}</span><br><span class="pill">${esc(x.style)}</span>${laundryPill(x)}<div class="actions"><button class="btn secondary" style="padding:7px 9px" data-edit="${esc(x.id)}">Edit</button><button class="btn danger" style="padding:7px 9px" data-delete="${esc(x.id)}">Delete</button>${laundryButtons(x)}</div></div></article>`).join(""):'<div class="empty">No items in this category yet.</div>'}
 function renderOverview(){document.getElementById("overview").innerHTML=CATS.map(c=>`<button class="cat" data-cat="${esc(c)}"><b>${esc(c)}</b><small>${data.items.filter(x=>x.cat===c).length} saved items</small></button>`).join("")}
 function generate(){
-  const clean=c=>data.items.filter(x=>x.cat===c&&!isDirty(x));
+  const notes=[],allowed=STYLES[$("occasion").value];
+  const clean=c=>{
+    const all=data.items.filter(x=>x.cat===c&&!isDirty(x));
+    if(c==="Winter wear"&&$("weather").value!=="Cool")return [];
+    if(!STYLED.includes(c))return all;
+    const fit=all.filter(x=>x.style==="Other"||allowed.includes(x.style));
+    const note=`No ${c.toLowerCase()} suited to this occasion, so another style is shown`;
+    if(!fit.length&&all.length&&!notes.includes(note))notes.push(note);
+    return fit.length?fit:all;
+  };
   const core=bestCore(clean("Turbans"),clean("Shirts and T-shirts"),clean("Lower wear"));
   const fixed={"Turbans":core.t,"Shirts and T-shirts":core.p,"Lower wear":core.l};
   const chosen=[];
   BOARD.forEach(c=>{
-    const x=c in fixed?fixed[c]:clean(c).sort((x,y)=>(x.lastWorn||0)-(y.lastWorn||0))[0];
+    const x=c in fixed?fixed[c]:clean(c).sort((x,y)=>(c==="Perfumes"?scentScore(y).score-scentScore(x).score:0)||(x.lastWorn||0)-(y.lastWorn||0))[0];
     if(x)chosen.push(x);
   });
   currentOutfit=chosen;const box=$("outfit");
   if(!chosen.length){box.className="empty";box.textContent=data.items.length?"No clean items available. Check the laundry basket.":"Add wardrobe items first, then generate your outfit.";return}
   const m=core.t&&core.p?matchPair(core.t.colour,core.p.colour):null;
-  const missing=BOARD.filter(c=>data.items.some(x=>x.cat===c)&&!chosen.some(x=>x.cat===c));
+  const perfume=chosen.find(x=>x.cat==="Perfumes");
+  if(perfume){const r=scentScore(perfume);notes.push(!perfume.family?"Set a scent type for your perfumes (Edit) to get matching":r.why.length?"Perfume suits "+r.why.join(", "):"No perfume closely matches today")}
+  const missing=BOARD.filter(c=>!(c==="Winter wear"&&$("weather").value!=="Cool")&&data.items.some(x=>x.cat===c)&&!chosen.some(x=>x.cat===c));
   box.className="card";
-  const why=[m?"Turban + shirt: "+m.why:"",core.t&&core.l&&turbanMatch(core.t.colour,core.l.colour)?"Turban matches your trousers":"",core.variation?"A starred outfit with one piece changed":""].filter(Boolean);
+  const why=[m?"Turban + shirt: "+m.why:"",core.t&&core.l&&turbanMatch(core.t.colour,core.l.colour)?"Turban matches your trousers":"",core.variation?"A starred outfit with one piece changed":"",...notes].filter(Boolean);
   box.innerHTML=(why.length?`<div class="notice">${why.map(esc).join("<br>")}</div>`:"")+chosen.map(boardTile).join("")+missing.map(c=>`<p class="muted">${esc(c)}: all need washing</p>`).join("");
 }
 async function markWorn(){
@@ -507,6 +540,8 @@ async function copyToFolder(change){
     await syncFolder();
   }catch(e){if(e.name!=="AbortError"){console.error(e);status("That folder could not be used. Try Documents.")}}
 }
+["occasion","weather","daytime"].forEach(id=>$(id).addEventListener("change",()=>resetOutfit()));
+$("category").addEventListener("change",toggleFamily);
 function renderAll(){renderItems();renderOverview();renderHistory();renderCombos();renderLaundry()}
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-edit],[data-delete],[data-cat],[data-washed],[data-towash],[data-month],[data-day],[data-star]");if(!t)return;
